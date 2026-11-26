@@ -243,10 +243,11 @@ export function impliedValue(
   return { implied, growthMult, maturityMult, breadthMult, age };
 }
 
-/** The top live-token protocols in the same category, by TVL: what the market already pays for a peer. */
+/** The top live-token protocols in the same category, by TVL: what the market already pays for a peer.
+ * Only peers that record a market cap count: a peer without one has no price to compare. */
 export function comparables(protocol: SnapshotProtocol, snapshot: Snapshot): Comparable[] {
   return snapshot.protocols
-    .filter((p) => p.slug !== protocol.slug && isLiveToken(p) && p.category === protocol.category)
+    .filter((p) => p.slug !== protocol.slug && isLiveToken(p) && p.mcap_usd !== null && p.category === protocol.category)
     .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
     .slice(0, 3)
     .map((p) => ({ name: p.name, mcap_usd: p.mcap_usd, tvl_usd: p.tvl_usd }));
