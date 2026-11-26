@@ -1,15 +1,18 @@
-// The token radar's model, radar-2: one snapshot of the protocol universe in, one ranked
+// The token radar's model, radar-2.1: one snapshot of the protocol universe in, one ranked
 // board out. Written fresh for this entry.
 //
 // The board ranks every rankable pre-token protocol: it records no token (no market cap,
-// no CoinGecko id, no symbol), its category is not CEX, and its name carries no version
-// marker. The watchlist is the floor, never the ceiling: every watchlist slug is rankable,
-// so the board covers it, and the rest of the board is the early radar the list leaves out.
+// no CoinGecko id, no symbol), and it is not a wrapped, staked or bridged product of a token
+// that already trades, not an exchange, and its name carries no version marker — the same
+// rule the house used to draw the watchlist. The watchlist is the floor, never the ceiling:
+// every watchlist slug is rankable, so the board covers it, and the rest of the board is
+// the early radar the list leaves out.
 //
 // Implied value follows only from the snapshot's own figures, never from a hardcoded list
 // of names. For each category, the base multiple is the median market-cap-to-TVL ratio of
-// the live-token protocols in that category (the global median when a category has no live
-// peer), clamped to [0.05, 5]:
+// the live-token protocols in that category, where the category has at least 3 live peers
+// (the global median otherwise), clamped to [0.05, 5]. Wrapped, staked and bridged products
+// never count as peers: their ratios are backing, not valuation.
 //
 //   peerMultiple  = clamp(median(mcap_usd / tvl_usd over live peers in the category), 0.05, 5)
 //   growthMult    = 1 + clamp(change_7d, -60, 120) / 100 x 0.5        (change_7d null: 0)
@@ -44,11 +47,12 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-/** The radar-2 constants, as the dashboard states them. */
+/** The radar-2.1 constants, as the dashboard states them. */
 export interface ModelConstants {
   version: string;
   peer_clamp_low: number;
   peer_clamp_high: number;
+  peer_min_count: number;
   growth_floor: number;
   growth_cap: number;
   growth_weight: number;
@@ -61,9 +65,10 @@ export interface ModelConstants {
 }
 
 export const MODEL: ModelConstants = {
-  version: 'radar-2',
+  version: 'radar-2.1',
   peer_clamp_low: 0.05,
   peer_clamp_high: 5,
+  peer_min_count: 3,
   growth_floor: -60,
   growth_cap: 120,
   growth_weight: 0.5,
@@ -178,9 +183,27 @@ export function isPreToken(p: SnapshotProtocol): boolean {
   return p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
 }
 
-/** Whether a protocol is one the board may rank: pre-token, not an exchange, not a versioned pool. */
+/** Categories the house's watchlist rule leaves out: wrapped, staked and bridged products of a token that already trades, and exchanges. */
+const EXCLUDED_CATEGORIES = new Set(['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX']);
+
+/** A whole word `wrapped`, `staked` or `staking` in a name, in any case. */
+const WRAPPED_WORD = /\bwrapped\b|\bstaked\b|\bstaking\b/i;
+
+/** A name that begins with an exchange's name. */
+const EXCHANGE_PREFIX = /^(Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)\b/;
+
+/** Whether a protocol is a wrapped, staked or bridged product of a token that already trades, or an exchange: never a protocol waiting on a launch of its own. */
+export function isWrappedProduct(p: SnapshotProtocol): boolean {
+  return (
+    (p.category !== null && EXCLUDED_CATEGORIES.has(p.category)) ||
+    WRAPPED_WORD.test(p.name) ||
+    EXCHANGE_PREFIX.test(p.name)
+  );
+}
+
+/** Whether a protocol is one the board may rank: pre-token, not a wrapped, staked or bridged product, not an exchange, not a versioned pool. */
 export function isRankable(p: SnapshotProtocol): boolean {
-  return isPreToken(p) && p.category !== 'CEX' && !VERSIONED.test(p.name);
+  return isPreToken(p) && !isWrappedProduct(p) && !VERSIONED.test(p.name);
 }
 
 /** Whether a protocol records a token (live-token), whatever its market cap says. */
@@ -191,13 +214,15 @@ function isLiveToken(p: SnapshotProtocol): boolean {
 /**
  * The peer multiples: for each category, the median mcap/TVL of its live-token protocols
  * with a usable ratio, clamped to the model's band; and the global median over all of them,
- * which a category with no live peer falls back to. A category key is the category string,
- * or '' when DefiLlama names none.
+ * which a category with fewer than peer_min_count live peers falls back to. Wrapped, staked
+ * and bridged products never count as peers. A category key is the category string, or ''
+ * when DefiLlama names none.
  */
 export function peerMultiples(snapshot: Snapshot): { byCategory: Map<string, number>; global: number } {
   const ratios = new Map<string, number[]>();
   const all: number[] = [];
   for (const p of snapshot.protocols) {
+    if (isWrappedProduct(p)) continue;
     if (p.mcap_usd === null || p.mcap_usd <= 0 || p.tvl_usd <= 0) continue;
     const ratio = p.mcap_usd / p.tvl_usd;
     if (!Number.isFinite(ratio) || ratio <= 0) continue;
@@ -210,12 +235,14 @@ export function peerMultiples(snapshot: Snapshot): { byCategory: Map<string, num
   const clamp = (v: number): number =>
     Math.min(MODEL.peer_clamp_high, Math.max(MODEL.peer_clamp_low, v));
   const byCategory = new Map<string, number>();
-  for (const [key, group] of ratios) byCategory.set(key, clamp(median(group)));
+  for (const [key, group] of ratios) {
+    if (group.length >= MODEL.peer_min_count) byCategory.set(key, clamp(median(group)));
+  }
   const global = all.length > 0 ? clamp(median(all)) : 1;
   return { byCategory, global };
 }
 
-/** The peer multiple a category takes: its own median, or the global median when it has none. */
+/** The peer multiple a category takes: its own median when it has at least peer_min_count live peers, or the global median otherwise. */
 export function peerMultipleFor(category: string | null, peers: { byCategory: Map<string, number>; global: number }): number {
   return peers.byCategory.get(category ?? '') ?? peers.global;
 }

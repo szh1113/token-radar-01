@@ -10,7 +10,7 @@ pre-token protocol by an implied token value, and hands each one a concrete farm
 The board ranks all 289 rankable pre-token protocols in the snapshot — the 40 on the
 watchlist plus every other pre-token protocol the rankable rule keeps, above and below
 the floor, including the large wrapped and staked products the watchlist leaves out.
-The value model is `radar-2`: for each category, the base multiple is the median
+The value model is `radar-2.1`: for each category, the base multiple is the median
 market-cap-to-TVL ratio of the live-token protocols in that category (the global median
 when a category has no live peer), clamped to [0.05, 5]; the implied value is
 TVL x peer multiple x growth x maturity x chain breadth, all from the snapshot's own
@@ -36,7 +36,7 @@ from `out/dashboard/index.html` and reads `out/data.js` beside it.
 ## Layout
 
 - `main.ts` — the entrypoint: reads the snapshot, validates the board, writes the outputs.
-- `lib/model.ts` — the `radar-2` model, the farm plans, and the dashboard dataset.
+- `lib/model.ts` — the `radar-2.1` model, the farm plans, and the dashboard dataset.
 - `vendor/makefun-board.ts` — make.fun's dossier library (the kit's own file).
 - `dashboard/` — the static page: `index.html`, `app.css`, `app.js`.
 - `screenshots/` — the board, a detail view, and a filtered view.

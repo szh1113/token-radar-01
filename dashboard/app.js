@@ -229,7 +229,7 @@
     });
     sec.appendChild(stats);
 
-    sec.appendChild(el('h3', '', 'Model breakdown — radar-2'));
+    sec.appendChild(el('h3', '', 'Model breakdown — radar-2.1'));
     var m = row.model || {};
     var bars = el('div', 'bars');
     bars.appendChild(bar('Base multiple (peer median)', m.base_multiple, 5, 'clamped 0.05–5'));
@@ -288,12 +288,12 @@
   function methodology() {
     var sec = document.getElementById('method');
     clear(sec);
-    sec.appendChild(el('h2', '', 'How radar-2 values a protocol'));
-    var intro = el('p', '', 'Every row is a protocol that records no token. The board ranks all ' + rows.length + ' of them the snapshot holds — the ' + (DATA.watchlist_size || 0) + ' on the watchlist, which is the floor, never the ceiling, plus every other rankable protocol above and below it. A protocol is rankable when it records no token, its category is not CEX, and its name carries no version marker. No protocol name is ever special-cased.');
+    sec.appendChild(el('h2', '', 'How ' + model.version + ' values a protocol'));
+    var intro = el('p', '', 'Every row is a protocol that records no token. The board ranks all ' + rows.length + ' of them the snapshot holds — the ' + (DATA.watchlist_size || 0) + ' on the watchlist, which is the floor, never the ceiling, plus every other rankable protocol above and below it. A protocol is rankable when it records no token and is not a wrapped, staked or bridged product of a token that already trades, not an exchange, and its name carries no version marker. No protocol name is ever special-cased.');
     sec.appendChild(intro);
     var ul = el('ul');
     [
-      'Base multiple: the median market-cap-to-TVL ratio of the live-token protocols in the same category; the global median (' + mult(DATA.peer_global) + ') when a category has no live peer. Clamped to [' + model.peer_clamp_low + ', ' + model.peer_clamp_high + '].',
+      'Base multiple: the median market-cap-to-TVL ratio of the live-token protocols in the same category; the global median (' + mult(DATA.peer_global) + ') when a category has fewer than ' + model.peer_min_count + ' live peers. Clamped to [' + model.peer_clamp_low + ', ' + model.peer_clamp_high + ']. Wrapped, staked and bridged products never count as peers.',
       'Growth: 1 + clamp(7-day TVL change, ' + model.growth_floor + '%, ' + model.growth_cap + '%) / 100 × ' + model.growth_weight + '. A missing 7-day change counts as 0.',
       'Maturity: ' + model.maturity_floor + ' + min(age in days, ' + model.maturity_days + ') / ' + model.maturity_days + ' × ' + model.maturity_range + '. Age unknown counts as ' + model.unknown_age_days + ' days.',
       'Breadth: 1 + min(chains − 1, ' + model.breadth_max_extra + ') × ' + model.breadth_step + '.',
@@ -315,7 +315,7 @@
     boardEl.setAttribute('aria-busy', 'false');
     if (state.tab === 'live') {
       countEl.textContent = live.length + ' live tokens · not ranked';
-      boardEl.appendChild(el('p', 'note', 'Tokens that already trade, by market cap. They are not ranked here: the market has already priced them. Their mcap/TVL ratios are the peer multiples the pre-token board is valued from.'));
+      boardEl.appendChild(el('p', 'note', 'Tokens that already trade, by market cap. They are not ranked here: the market has already priced them. Their mcap/TVL ratios are the peer multiples the pre-token board is valued from (wrapped, staked and bridged products excluded from the peer set).'));
       boardEl.appendChild(liveTable());
       return;
     }

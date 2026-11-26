@@ -1,3 +1,6 @@
 out/
+out2/
+out3/
+out-node22/
 node_modules/
 .DS_Store
