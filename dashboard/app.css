@@ -1,0 +1,102 @@
+/* Token Radar — dark radar theme. One palette, one spacing scale, tabular numbers. */
+:root{
+  --bg:#070d1a; --panel:#0e1830; --panel2:#0b1325; --line:#1d2c4c; --line2:#263862;
+  --text:#dce6f5; --muted:#8ba1c4; --faint:#5f7398;
+  --accent:#3ee2ff; --accent-dim:#1b6d80; --amber:#f5a524; --good:#34d399; --bad:#f87171;
+  --chip:#16233f; --row:#0d1730; --row-hi:#13203f; --sel:#15294d;
+  --r:10px; --pad:14px;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{
+  margin:0; color:var(--text); background:
+    radial-gradient(900px 480px at 85% -10%, rgba(62,226,255,.10), transparent 60%),
+    radial-gradient(700px 420px at -10% 0%, rgba(245,165,36,.07), transparent 55%),
+    var(--bg);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+}
+h1{font-size:22px; margin:0; letter-spacing:.4px}
+h2{font-size:17px; margin:0 0 8px}
+h3{font-size:14px; margin:18px 0 6px; color:var(--accent)}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+button{font:inherit; color:inherit}
+.top{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; justify-content:space-between;
+  padding:18px 20px 12px; border-bottom:1px solid var(--line)}
+.brand{display:flex; gap:12px; align-items:center}
+.sub{margin:2px 0 0; color:var(--muted); font-size:13px}
+.sub b{color:var(--accent); font-weight:600}
+.meta{margin:0; color:var(--muted); font-size:13px; text-align:right}
+.ring{width:38px; height:38px; border-radius:50%; flex:none; position:relative;
+  border:2px solid var(--accent);
+  background:radial-gradient(circle at 50% 50%, rgba(62,226,255,.28), transparent 65%)}
+.ring::after{content:""; position:absolute; inset:9px; border:1px solid var(--accent-dim); border-radius:50%}
+.ring i{position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px;
+  border-radius:50%; background:var(--accent)}
+.tabs{display:flex; gap:8px; padding:12px 20px 0}
+.tabs button{background:var(--chip); border:1px solid var(--line); color:var(--muted);
+  padding:7px 14px; border-radius:999px; cursor:pointer}
+.tabs button.on{background:var(--accent); border-color:var(--accent); color:#04222b; font-weight:650}
+.filters{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; padding:12px 20px;
+  border-bottom:1px solid var(--line)}
+.filters label{font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px}
+.filters label.check{flex-direction:row; align-items:center; gap:6px; padding-bottom:7px; color:var(--text); font-size:14px}
+input,select{background:var(--panel2); color:var(--text); border:1px solid var(--line2);
+  border-radius:7px; padding:7px 9px; font:inherit; font-size:14px}
+input:focus,select:focus,button:focus{outline:2px solid var(--accent); outline-offset:1px}
+input[type="search"]{width:200px}
+.count{margin-left:auto; color:var(--muted); font-size:13px; padding-bottom:7px}
+main{padding:14px 20px 6px}
+.wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--panel)}
+table{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap}
+th{background:var(--panel2); color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px;
+  cursor:pointer; user-select:none}
+th:hover{color:var(--accent)}
+th.num,td.num{text-align:right}
+tbody tr{background:var(--row); cursor:pointer}
+tbody tr:nth-child(even){background:var(--panel2)}
+tbody tr:hover{background:var(--row-hi)}
+tbody tr.sel{background:var(--sel)}
+td.name{font-weight:600; white-space:normal; min-width:170px}
+td .slug{color:var(--faint); font-weight:400; font-size:12px}
+.star{color:var(--amber); font-size:13px}
+.pos{color:var(--good)} .neg{color:var(--bad)} .mut{color:var(--muted)}
+.note{color:var(--muted); font-size:13px; padding:12px 2px}
+.detail{margin-top:14px; border:1px solid var(--line2); border-radius:var(--r);
+  background:linear-gradient(180deg,#101d38,#0c1528); padding:16px}
+.detail header{display:flex; flex-wrap:wrap; gap:6px 16px; align-items:baseline; justify-content:space-between}
+.detail h2{font-size:19px}
+.detail h2 .rank{color:var(--accent); font-size:14px; margin-right:8px}
+.detail .cats{color:var(--muted); font-size:13px}
+.close{background:var(--chip); border:1px solid var(--line2); border-radius:7px; padding:5px 10px; cursor:pointer}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:12px 0 4px}
+.stat{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:9px 11px}
+.stat b{display:block; font-size:16px; margin-top:2px}
+.stat span{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px}
+.bars{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-top:6px}
+.bar{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:9px 11px}
+.bar .lab{display:flex; justify-content:space-between; font-size:12px; color:var(--muted)}
+.bar .lab b{color:var(--text); font-variant-numeric:tabular-nums}
+.bar .track{height:7px; background:var(--chip); border-radius:99px; margin-top:7px; overflow:hidden}
+.bar .track i{display:block; height:100%; background:linear-gradient(90deg,var(--accent-dim),var(--accent)); border-radius:99px}
+.formula{margin:12px 0 0; padding:10px 12px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:8px; font-size:13px; color:var(--muted); overflow-x:auto}
+.formula b{color:var(--text)}
+.checkline{margin:8px 0 0; font-size:13px; color:var(--good)}
+table.mini th{cursor:default}
+table.mini td{white-space:normal}
+ol.farm{margin:6px 0 0; padding-left:20px}
+ol.farm li{margin-bottom:9px}
+ol.farm li::marker{color:var(--accent); font-weight:700}
+.method{margin:6px 20px 8px; padding:16px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel)}
+.method h2{color:var(--accent)}
+.method ul{margin:6px 0 10px; padding-left:20px}
+.method li{margin-bottom:5px}
+.method code{background:var(--chip); padding:1px 6px; border-radius:5px; font-size:13px}
+.method table{margin-top:4px}
+.method th{cursor:default}
+.foot{padding:6px 20px 22px; color:var(--faint); font-size:12.5px}
+.foot p{margin:0}
+@media (max-width:720px){ .top,.tabs,.filters,main,.method,.foot{padding-left:12px; padding-right:12px} input[type="search"]{width:150px} }

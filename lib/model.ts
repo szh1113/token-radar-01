@@ -129,6 +129,8 @@ export interface RadarData {
   watchlist_size: number;
   board_size: number;
   live_size: number;
+  peer_global: number;
+  watchlist: string[];
   rows: BoardRow[];
   live: LiveRow[];
 }
@@ -469,6 +471,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,
     live_size: live.length,
+    peer_global: peerMultiples(snapshot).global,
+    watchlist: [...snapshot.watchlist],
     rows: board,
     live,
   };
