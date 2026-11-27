@@ -47,6 +47,8 @@ input,select{background:var(--panel2); color:var(--text); border:1px solid var(-
 input:focus,select:focus,button:focus{outline:2px solid var(--accent); outline-offset:1px}
 input[type="search"]{width:200px}
 .count{margin-left:auto; color:var(--muted); font-size:13px; padding-bottom:7px}
+.modelline{margin:0; padding:10px 20px 0; color:var(--muted); font-size:13px}
+.modelline::before{content:"◆ "; color:var(--accent)}
 main{padding:14px 20px 6px}
 .wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--panel)}
 table{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums}

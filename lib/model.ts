@@ -1,5 +1,12 @@
-// The token radar's model, radar-2.1: one snapshot of the protocol universe in, one ranked
+// The token radar's model, radar-3.0: one snapshot of the protocol universe in, one ranked
 // board out. Written fresh for this entry.
+//
+// radar-3.0 keeps radar-2.1's value arithmetic and changes what the reader sees around it:
+// the comparables a detail view shows are the same peer set the multiple comes from
+// (wrapped, staked and bridged products never count, and a category with no qualifying peer
+// falls back to the closest live-token protocols by TVL, labelled as global), each row
+// carries the peer count behind its multiple so the page can say when the global median
+// sets it, and every farm plan ends in a risk check for its own family.
 //
 // The board ranks every rankable pre-token protocol: it records no token (no market cap,
 // no CoinGecko id, no symbol), and it is not a wrapped, staked or bridged product of a token
@@ -47,7 +54,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-/** The radar-2.1 constants, as the dashboard states them. */
+/** The radar-3.0 constants, as the dashboard states them. */
 export interface ModelConstants {
   version: string;
   peer_clamp_low: number;
@@ -65,7 +72,7 @@ export interface ModelConstants {
 }
 
 export const MODEL: ModelConstants = {
-  version: 'radar-2.1',
+  version: 'radar-3.0',
   peer_clamp_low: 0.05,
   peer_clamp_high: 5,
   peer_min_count: 3,
@@ -83,11 +90,13 @@ export const MODEL: ModelConstants = {
 /** How many live-token protocols the Live tab carries, by market cap. */
 export const LIVE_ROWS = 24;
 
-/** One comparable: a live-token protocol in the same category, by TVL. */
+/** One comparable: a live-token protocol in the same category, by TVL — or, when the category
+ * has no qualifying peer, one of the closest live-token protocols by TVL, marked global. */
 export interface Comparable {
   name: string;
   mcap_usd: number | null;
   tvl_usd: number;
+  scope: 'category' | 'global';
 }
 
 /** One row of board.json: the ranked board's row. */
@@ -109,6 +118,10 @@ export interface BoardRow {
     maturity_multiplier: number;
     breadth_multiplier: number;
     age_days: number | null;
+    /** Live-token peers with a usable ratio in this row's category (0 when the category has none). */
+    peer_count: number;
+    /** Whether the base multiple is the category's own median or the global median. */
+    peer_source: 'category' | 'global';
   };
   comparables: Comparable[];
   farm_steps: string[];
@@ -216,9 +229,14 @@ function isLiveToken(p: SnapshotProtocol): boolean {
  * with a usable ratio, clamped to the model's band; and the global median over all of them,
  * which a category with fewer than peer_min_count live peers falls back to. Wrapped, staked
  * and bridged products never count as peers. A category key is the category string, or ''
- * when DefiLlama names none.
+ * when DefiLlama names none. `counts` is the live-peer count behind each category's median,
+ * so the board can say when the global median sets a row's multiple.
  */
-export function peerMultiples(snapshot: Snapshot): { byCategory: Map<string, number>; global: number } {
+export function peerMultiples(snapshot: Snapshot): {
+  byCategory: Map<string, number>;
+  global: number;
+  counts: Map<string, number>;
+} {
   const ratios = new Map<string, number[]>();
   const all: number[] = [];
   for (const p of snapshot.protocols) {
@@ -235,11 +253,13 @@ export function peerMultiples(snapshot: Snapshot): { byCategory: Map<string, num
   const clamp = (v: number): number =>
     Math.min(MODEL.peer_clamp_high, Math.max(MODEL.peer_clamp_low, v));
   const byCategory = new Map<string, number>();
+  const counts = new Map<string, number>();
   for (const [key, group] of ratios) {
+    counts.set(key, group.length);
     if (group.length >= MODEL.peer_min_count) byCategory.set(key, clamp(median(group)));
   }
   const global = all.length > 0 ? clamp(median(all)) : 1;
-  return { byCategory, global };
+  return { byCategory, global, counts };
 }
 
 /** The peer multiple a category takes: its own median when it has at least peer_min_count live peers, or the global median otherwise. */
@@ -247,7 +267,7 @@ export function peerMultipleFor(category: string | null, peers: { byCategory: Ma
   return peers.byCategory.get(category ?? '') ?? peers.global;
 }
 
-/** The multipliers and the implied value one protocol gets under radar-2. */
+/** The multipliers and the implied value one protocol gets under radar-3.0. */
 export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,
@@ -271,13 +291,28 @@ export function impliedValue(
 }
 
 /** The top live-token protocols in the same category, by TVL: what the market already pays for a peer.
- * Only peers that record a market cap count: a peer without one has no price to compare. */
+ * Only peers that record a market cap count: a peer without one has no price to compare. Wrapped,
+ * staked and bridged products never count: they are backing, not valuation, the same rule the peer
+ * multiples use — so a detail view never shows as a peer what the model refused as one. When the
+ * category holds no qualifying peer, the closest live-token protocols by TVL stand in, marked global,
+ * so the section is never empty and never pretends they are category peers. */
 export function comparables(protocol: SnapshotProtocol, snapshot: Snapshot): Comparable[] {
+  const byTvl = (a: SnapshotProtocol, b: SnapshotProtocol): number =>
+    b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
+  const usable = (p: SnapshotProtocol): boolean =>
+    p.slug !== protocol.slug && isLiveToken(p) && p.mcap_usd !== null && !isWrappedProduct(p);
+  const inCategory = snapshot.protocols
+    .filter((p) => usable(p) && p.category === protocol.category)
+    .sort(byTvl)
+    .slice(0, 3);
+  if (inCategory.length > 0) {
+    return inCategory.map((p) => ({ name: p.name, mcap_usd: p.mcap_usd, tvl_usd: p.tvl_usd, scope: 'category' as const }));
+  }
   return snapshot.protocols
-    .filter((p) => p.slug !== protocol.slug && isLiveToken(p) && p.mcap_usd !== null && p.category === protocol.category)
-    .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
+    .filter(usable)
+    .sort(byTvl)
     .slice(0, 3)
-    .map((p) => ({ name: p.name, mcap_usd: p.mcap_usd, tvl_usd: p.tvl_usd }));
+    .map((p) => ({ name: p.name, mcap_usd: p.mcap_usd, tvl_usd: p.tvl_usd, scope: 'global' as const }));
 }
 
 // ---------------------------------------------------------------- farm plans
@@ -386,11 +421,77 @@ function weeklyFor(family: string): string {
   }
 }
 
+/** The family's risk check: the one thing that can break this kind of farm, named before the reader commits more capital. */
+function riskFor(family: string): FarmStep {
+  switch (family) {
+    case 'lending':
+      return {
+        text: 'Check your health factor every week: if the collateral ratio slips, a liquidation closes the position and the farm with it.',
+        cost: 'nothing to check',
+        time: '5 minutes a week',
+      };
+    case 'dex':
+      return {
+        text: 'Watch impermanent loss: if the pool price ratio moves far, the LP position is worth less than holding the two assets.',
+        cost: 'nothing to check',
+        time: '5 minutes a week',
+      };
+    case 'bridge':
+      return {
+        text: 'Bridges carry the highest risk in this plan: only bridge funds you can afford to lose if the bridge is exploited, and never bridge from a link in a chat message.',
+        cost: 'nothing to check',
+        time: '5 minutes',
+      };
+    case 'staking':
+      return {
+        text: 'Check the unstaking delay before you commit: some receipt tokens take days to exit, so leave time before any snapshot.',
+        cost: 'nothing to check',
+        time: '5 minutes',
+      };
+    case 'perps':
+      return {
+        text: 'Funding rates can flip: a position held for weeks can pay more in funding than it earns in points, so check the rate weekly.',
+        cost: 'nothing to check',
+        time: '5 minutes a week',
+      };
+    case 'rwa':
+      return {
+        text: "The yield is only as good as the issuer's reserves: read the latest attestation before you mint more.",
+        cost: 'nothing to check',
+        time: '10 minutes',
+      };
+    case 'stablecoin':
+      return {
+        text: 'Watch the peg: if the asset slips off $1 for days, the plan breaks, so check it weekly.',
+        cost: 'nothing to check',
+        time: '5 minutes a week',
+      };
+    case 'yield':
+      return {
+        text: "Vault strategies change: check the vault's current strategy and fees before adding more capital.",
+        cost: 'nothing to check',
+        time: '10 minutes',
+      };
+    case 'payments':
+      return {
+        text: 'Keep a record of every payment: if the program asks for proof of use, the transaction hashes are the proof.',
+        cost: 'nothing but the log',
+        time: '5 minutes',
+      };
+    default:
+      return {
+        text: "Read the protocol's own docs for its points rules before you commit more capital: the rules, not the rumors, decide what counts.",
+        cost: 'nothing to check',
+        time: '10 minutes',
+      };
+  }
+}
+
 /**
- * A protocol's farm plan: six steps, each an action with a cost and a time. The plan is derived
+ * A protocol's farm plan: seven steps, each an action with a cost and a time. The plan is derived
  * from the protocol's own record (category family, chains, TVL, age), never from a hand-written
  * list of names. The last steps send the reader to the protocol's own points page, never to pay
- * to claim, and to keep a farm log.
+ * to claim, to check the risk of its own family, and to keep a farm log.
  */
 export function farmSteps(p: SnapshotProtocol, age: number | null): string[] {
   const chain = chainOf(p);
@@ -424,6 +525,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): string[] {
       cost: 'nothing to check; never pay a fee to claim',
       time: '10 minutes',
     },
+    riskFor(family),
     {
       text: 'Write the wallet address, the dates, and every transaction hash in a farm log, so you can repeat or unwind the position.',
       cost: 'nothing but the log',
@@ -481,6 +583,8 @@ export function buildBoard(snapshot: Snapshot): BoardRow[] {
       maturity_multiplier: round4(s.maturityMult),
       breadth_multiplier: round4(s.breadthMult),
       age_days: s.age,
+      peer_count: peers.counts.get(s.p.category ?? '') ?? 0,
+      peer_source: peers.byCategory.has(s.p.category ?? '') ? ('category' as const) : ('global' as const),
     },
     comparables: comparables(s.p, snapshot),
     farm_steps: farmSteps(s.p, s.age),

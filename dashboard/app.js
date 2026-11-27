@@ -70,6 +70,7 @@
       case 'tvl': return row.tvl_usd;
       case 'change': return row.change_7d === null || row.change_7d === undefined ? -Infinity : row.change_7d;
       case 'age': return row.age_days === null || row.age_days === undefined ? -Infinity : row.age_days;
+      case 'mult': return row.model ? row.model.base_multiple : 0;
       case 'implied': return row.implied_value_usd;
       default: return row.rank;
     }
@@ -122,6 +123,7 @@
     head.appendChild(th('TVL', 'tvl', 'num'));
     head.appendChild(th('7d', 'change', 'num'));
     head.appendChild(th('Age', 'age', 'num'));
+    head.appendChild(th('Mult ×', 'mult', 'num'));
     head.appendChild(th('Implied value', 'implied', 'num'));
     table.appendChild(el('thead')).appendChild(head);
     var body = el('tbody');
@@ -152,6 +154,7 @@
       var ch = el('td', 'num ' + (r.change_7d === null ? 'mut' : r.change_7d >= 0 ? 'pos' : 'neg'), pct(r.change_7d));
       tr.appendChild(ch);
       tr.appendChild(el('td', 'num', ageFmt(r.age_days)));
+      tr.appendChild(el('td', 'num', mult(r.model ? r.model.base_multiple : null)));
       tr.appendChild(el('td', 'num', usd(r.implied_value_usd)));
       body.appendChild(tr);
     });
@@ -229,7 +232,7 @@
     });
     sec.appendChild(stats);
 
-    sec.appendChild(el('h3', '', 'Model breakdown — radar-2.1'));
+    sec.appendChild(el('h3', '', 'Model breakdown — ' + (model.version || 'radar-3.0')));
     var m = row.model || {};
     var bars = el('div', 'bars');
     bars.appendChild(bar('Base multiple (peer median)', m.base_multiple, 5, 'clamped 0.05–5'));
@@ -255,8 +258,17 @@
     var diff = row.implied_value_usd ? Math.abs(re - row.implied_value_usd) / row.implied_value_usd * 100 : 0;
     sec.appendChild(el('p', 'checkline', 'Check: this page recomputes ' + usdFull(re) + ' from the same four multipliers — within ' + diff.toFixed(2) + '% of the board.'));
 
-    sec.appendChild(el('h3', '', 'Comparables — live-token peers in ' + (row.category || 'this category')));
-    if ((row.comparables || []).length === 0) {
+    var comps = row.comparables || [];
+    var compGlobal = comps.length > 0 && comps.every(function (c) { return c.scope === 'global'; });
+    sec.appendChild(el('h3', '', compGlobal
+      ? 'Comparables — no live-token peer in ' + (row.category || 'this category') + '; closest live-token protocols by TVL'
+      : 'Comparables — live-token peers in ' + (row.category || 'this category')));
+    var rm = row.model || {};
+    if (rm.peer_source === 'global') {
+      var pc = rm.peer_count || 0;
+      sec.appendChild(el('p', 'note', (row.category || 'This category') + ' has ' + pc + ' live-token peer' + (pc === 1 ? '' : 's') + ' — fewer than the ' + (model.peer_min_count || 3) + ' needed for a category multiple, so the global median (' + mult(DATA.peer_global) + ') sets the base multiple.'));
+    }
+    if (comps.length === 0) {
       sec.appendChild(el('p', 'note', 'No live-token protocol in this category records a market cap to compare against.'));
     } else {
       var wrap = el('div', 'wrap');
@@ -278,7 +290,7 @@
       sec.appendChild(wrap);
     }
 
-    sec.appendChild(el('h3', '', 'Farm plan — six steps'));
+    sec.appendChild(el('h3', '', 'Farm plan — seven steps'));
     var ol = el('ol', 'farm');
     (row.farm_steps || []).forEach(function (s) { ol.appendChild(el('li', '', s)); });
     sec.appendChild(ol);
@@ -294,6 +306,8 @@
     var ul = el('ul');
     [
       'Base multiple: the median market-cap-to-TVL ratio of the live-token protocols in the same category; the global median (' + mult(DATA.peer_global) + ') when a category has fewer than ' + model.peer_min_count + ' live peers. Clamped to [' + model.peer_clamp_low + ', ' + model.peer_clamp_high + ']. Wrapped, staked and bridged products never count as peers.',
+      'Comparables: the live-token peers in the same category, by TVL — the same peer rule as the multiple, so a detail view never shows as a peer what the model refused as one; a category with no qualifying peer shows the closest live-token protocols by TVL, marked global.',
+      'Farm plans: seven steps per protocol, each with a cost and a time, derived from its category family, chains, TVL and age — ending in a risk check for its own family.',
       'Growth: 1 + clamp(7-day TVL change, ' + model.growth_floor + '%, ' + model.growth_cap + '%) / 100 × ' + model.growth_weight + '. A missing 7-day change counts as 0.',
       'Maturity: ' + model.maturity_floor + ' + min(age in days, ' + model.maturity_days + ') / ' + model.maturity_days + ' × ' + model.maturity_range + '. Age unknown counts as ' + model.unknown_age_days + ' days.',
       'Breadth: 1 + min(chains − 1, ' + model.breadth_max_extra + ') × ' + model.breadth_step + '.',
@@ -307,6 +321,8 @@
 
   function render() {
     metaEl.textContent = 'Snapshot as of ' + DATA.as_of + ' · ' + rows.length + ' ranked · ' + (DATA.watchlist_size || 0) + ' on the watchlist · ' + live.length + ' live set aside';
+    var line = document.getElementById('modelline');
+    if (line) line.textContent = 'Implied = TVL × peer multiple × growth × maturity × breadth — the peer multiple is the live-token mcap/TVL median of the category (global ' + mult(DATA.peer_global) + ' when a category has fewer than ' + (model.peer_min_count || 3) + ' live peers).';
     var tabs = document.querySelectorAll('#tabs button');
     tabs.forEach(function (b) { b.className = b.getAttribute('data-tab') === state.tab ? 'on' : ''; });
     var filters = document.getElementById('filters');
